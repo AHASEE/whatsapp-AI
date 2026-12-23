@@ -1,13 +1,4 @@
-.env
-.env.*
-!.env.example
-
-node_modules/
-chrome-wa/
-debug-add-member.js
-*.log
-@'
-.env
+﻿.env
 .env.*
 !.env.example
 
@@ -25,6 +16,7 @@ contacts-skipped.json
 google-contacts-done.json
 group-members.csv
 group-members.json
+group-consent.json
 messages.json
 
 debug*
@@ -32,6 +24,10 @@ dom-dump.txt
 error-*.png
 contact-fail.png
 test-click-result.png
+chat-*.png
+photo-*.png
+screenshots/
 
 *.log
-'@ | Set-Content -Encoding utf8 .gitignore
+*.backup
+*.before-consent-update

@@ -1,4 +1,4 @@
-// add-to-group.js
+﻿// add-to-group.js
 // WhatsApp Web (Chrome) mein group-members.json ke numbers ko group mein add karta hai.
 // Safety: daily limit, random delays, resume support, pehli fail par ruk jata hai.
 //
@@ -24,6 +24,7 @@ const path = require('path');
 // ====== SETTINGS ======
 const GROUP_NAME_DEFAULT = 'APNE GROUP KA NAAM';   // <-- yahan apna group ka naam likhein (ya --group "Naam" use karein)
 const INPUT_FILE = path.join(__dirname, 'group-members.json');
+const CONSENT_FILE = path.join(__dirname, 'group-consent.json');
 const STATE_FILE = path.join(__dirname, 'added-to-group.json');
 const PROFILE_DIR = path.join(__dirname, 'wa-profile'); // login yahan save rehta hai
 const BROWSER = 'cdp';           // 'cdp' (sab se behtar), 'chrome' ya 'firefox'
@@ -73,13 +74,45 @@ const today = () => new Date().toISOString().slice(0, 10);
 function loadNumbers() {
   const data = JSON.parse(fs.readFileSync(INPUT_FILE, 'utf8'));
   const items = Array.isArray(data) ? data : data.members || Object.values(data);
-  return items
+
+  const allContacts = items
     .map((it) => {
-      if (typeof it === 'string') return { name: '', number: it.replace(/\D/g, '') };
+      if (typeof it === 'string') {
+        return { name: '', number: it.replace(/\D/g, '') };
+      }
       const raw = it.phone || it.number || it.id || it.jid || '';
-      return { name: it.name || '', number: String(raw).replace(/\D/g, '') };
+      return {
+        name: it.name || '',
+        number: String(raw).replace(/\D/g, '')
+      };
     })
     .filter((x) => x.number);
+
+  if (!fs.existsSync(CONSENT_FILE)) {
+    throw new Error('group-consent.json nahi mili. Koi contact add nahi hoga.');
+  }
+
+  const consentData = JSON.parse(fs.readFileSync(CONSENT_FILE, 'utf8'));
+
+  if (!consentData || !Array.isArray(consentData.approved)) {
+    throw new Error('Consent file ka format ghalat hai. Koi contact add nahi hoga.');
+  }
+
+  const approvedNumbers = new Set(
+    consentData.approved
+      .map((n) => String(n).replace(/\D/g, ''))
+      .filter(Boolean)
+  );
+
+  const approvedContacts = allContacts.filter(
+    (contact) => approvedNumbers.has(contact.number)
+  );
+
+  console.log(`Total contacts: ${allContacts.length}`);
+  console.log(`Permission approved: ${approvedContacts.length}`);
+  console.log(`Permission nahi: ${allContacts.length - approvedContacts.length}`);
+
+  return approvedContacts;
 }
 
 function loadState() {
@@ -395,7 +428,7 @@ async function setAdminOnly(page) {
 
   if (CREATE_NAME) {
     const seeds = batch.slice(0, SEED_COUNT);
-    if (seeds.length < 1) {
+    if (seeds.length < SEED_COUNT) {
       console.error('Group banane ke liye kam az kam 1 number chahiye.');
       await closeAll();
       return;
